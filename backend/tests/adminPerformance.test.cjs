@@ -27,3 +27,10 @@ test('mensagem é salva e valida existência em uma única consulta',async()=>{
  await routes.get('PATCH /listas/:id/mensagem')({params:{id:9},body:{mensagemWhatsapp:'Olá'}},{json(){},status(c){code=c;return this;}});
  assert.equal(calls,1);assert.equal(code,200);assert.equal(params[0],'Olá');assert.equal(params[1],9);
 });
+test('renomear carteira valida entrada e atualiza somente o nome parametrizado',async()=>{
+ let calls=0;const route=handlers({query:async(sql,args)=>{calls++;assert.equal(sql,'UPDATE listas SET nome = $1 WHERE id = $2 RETURNING id, nome');assert.equal(args[0],'Lista Dezembro');assert.equal(args[1],9);return {rows:[{id:9,nome:args[0]}]};}}).get('PATCH /listas/:id/nome');
+ const response=()=>({code:200,status(c){this.code=c;return this;},json(v){this.data=v;}});
+ for(const nome of ['',null,42,'a'.repeat(121)]){const res=response();await route({params:{id:9},body:{nome}},res);assert.equal(res.code,400);}
+ assert.equal(calls,0);const res=response();await route({params:{id:9},body:{nome:'  Lista   Dezembro  '}},res);assert.equal(res.code,200);assert.equal(res.data.nome,'Lista Dezembro');assert.equal(calls,1);
+ const missing=response();await handlers({query:async()=>({rows:[]})}).get('PATCH /listas/:id/nome')({params:{id:99},body:{nome:'Lista'}},missing);assert.equal(missing.code,404);
+});

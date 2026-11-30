@@ -28,6 +28,18 @@ const router = express.Router();
 
 router.use(autenticar, apenasAdmin);
 
+router.patch('/listas/:id/nome', async (req, res) => {
+    const id = Number(req.params.id);
+    const nome = typeof req.body?.nome === 'string' ? req.body.nome.trim().replace(/\s+/g, ' ') : '';
+    if (!Number.isSafeInteger(id) || id < 1 || !nome || nome.length > 120)
+        return res.status(400).json({ erro: 'Informe uma carteira válida e um nome de até 120 caracteres.' });
+    try {
+        const result = await pool.query('UPDATE listas SET nome = $1 WHERE id = $2 RETURNING id, nome', [nome, id]);
+        if (!result.rows.length) return res.status(404).json({ erro: 'Carteira não encontrada.' });
+        res.json(result.rows[0]);
+    } catch { res.status(500).json({ erro: 'Não foi possível renomear a carteira.' }); }
+});
+
 router.patch('/listas/:id/atividade', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1 || typeof req.body?.inativa_manual !== 'boolean')

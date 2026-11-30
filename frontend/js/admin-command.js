@@ -169,6 +169,26 @@
         if(!item) return;
         $('ccOverlay').hidden=false;document.body.classList.add('cc-drawer-open');
         $('ccDrawerTitle').textContent=item.nome;
+        $('ccWalletRename')?.remove();
+        if(type==='wallet') {
+            const section=document.createElement('div');section.id='ccWalletRename';section.className='cc-wallet-rename';
+            section.innerHTML='<button type="button" data-rename-toggle><i class="fas fa-pen" aria-hidden="true"></i> Renomear carteira</button><form hidden><label>Novo nome<input name="nome" maxlength="120" required autocomplete="off"></label><div><button type="submit">Salvar nome</button> <button type="button" data-rename-cancel>Cancelar</button></div><p role="status"></p></form>';
+            $('ccDrawerTabs').before(section);
+            const form=section.querySelector('form'),input=form.elements.nome,toggle=section.querySelector('[data-rename-toggle]');
+            input.value=item.nome;
+            toggle.onclick=()=>{form.hidden=false;toggle.hidden=true;input.focus();input.select();};
+            section.querySelector('[data-rename-cancel]').onclick=()=>{form.hidden=true;toggle.hidden=false;input.value=item.nome;form.querySelector('p').textContent='';toggle.focus();};
+            form.onsubmit=async event=>{
+                event.preventDefault();const buttons=section.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);form.querySelector('p').textContent='Salvando…';
+                try {
+                    const updated=await ApiClient.patch(`/api/admin/listas/${id}/nome`,{nome:input.value});
+                    const wallet=state.wallets.find(w=>w.lista_id===id);if(wallet)wallet.nome=updated.nome;item.nome=updated.nome;
+                    if(state.drawer?.type==='wallet'&&state.drawer.id===id)$('ccDrawerTitle').textContent=updated.nome;
+                    render();form.hidden=true;toggle.hidden=false;input.value=updated.nome;form.querySelector('p').textContent='';toggle.focus();
+                } catch(error){form.querySelector('p').textContent=error.message;}
+                finally{buttons.forEach(b=>b.disabled=false);}
+            };
+        }
         $('ccDrawerSubtitle').textContent=type==='wallet'?`${fmt(item.total)} contatos · base sem teste`:`${item.ativo===false?'Inativo':'Ativo'} · ${item.tipo==='teste'?'Usuário de teste':'Corretor'}`;
         const tabs=type==='wallet'?[['geral','Visão geral'],['equipe','Equipe'],['contatos','Contatos'],['atividades','Atividades']]:[['geral','Visão geral'],['qualificacoes','Qualificações'],['requalificacoes','Requalificações'],['acesso','Acesso']];
         $('ccDrawerTabs').innerHTML=tabs.map(([key,label])=>`<button role="tab" aria-selected="${key===tab}" class="${key===tab?'active':''}" data-drawer-tab="${key}">${label}</button>`).join('');

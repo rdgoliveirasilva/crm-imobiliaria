@@ -7,7 +7,7 @@ const path = require('node:path');
 function fixture(get, withCharts=false) {
     const elements = new Map();
     const element = id => {
-        if (!elements.has(id)) elements.set(id, {innerHTML:'',textContent:'',dataset:{},setAttribute(name,value){this[name]=value;},focus(){}});
+        if (!elements.has(id)) elements.set(id, {innerHTML:'',textContent:'',dataset:{},setAttribute(name,value){this[name]=value;},focus(){},select(){},remove(){},before(){},querySelector(selector){return element(id+selector);},querySelectorAll(){return [];},elements:{nome:{value:''}} });
         return elements.get(id);
     };
     // Exposição apenas no contexto de teste; não adiciona API pública ao produto.
@@ -16,7 +16,7 @@ function fixture(get, withCharts=false) {
     const charts=[];
     function Chart(canvas,config){Object.assign(this,config);this.destroy=()=>{};charts.push(this);}
     const window={addEventListener(){},matchMedia:()=>({matches:false}),Chart:withCharts?Chart:undefined};
-    vm.runInNewContext(source, { window, Chart, getComputedStyle:()=>({getPropertyValue:()=>''}), document:{documentElement:{},getElementById:element,querySelectorAll:()=>[],addEventListener(){},body:{classList:{add(){},remove(){}}}},
+    vm.runInNewContext(source, { window, Chart, getComputedStyle:()=>({getPropertyValue:()=>''}), document:{documentElement:{},createElement:tag=>element(tag),getElementById:element,querySelectorAll:()=>[],addEventListener(){},body:{classList:{add(){},remove(){}}}},
         ApiClient:{get},Date,URLSearchParams,clearTimeout,console });
     return {api:window.AdminCommand,testApi:window.testApi,element,charts};
 }
