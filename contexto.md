@@ -670,3 +670,6 @@ Superfícies de espera, ficha, seletor de carteiras, resultados e observação u
 
 ## 30/11/2026 — Renomear carteira
 Botão Renomear carteira no slide over do admin, com formulário nos temas existentes. PATCH /api/admin/listas/:id/nome protegido por apenasAdmin, valida nome de 1 a 120 caracteres e altera somente listas.nome. Hub e título atualizados após salvar; vínculos preservados. 92 testes aprovados e sintaxe/diff verificados.
+
+## 01/12/2026 — Contagem de trabalhados inclui sem resposta
+Consulta agregada ao banco confirmou Sarah (9), Lista Novembro/26 (54): 148 qualificados/descartados + 2 sem resposta, total 150, sem novos. Admin excluía sem resposta do desempenho individual. Contadores de progresso de listas, equipe, dashboard e denominador de conversão agora usam status diferente de novo, como o corretor. Contagem estrita de conversões qualificado e regras de retorno mantidas. Nenhum contato/histórico alterado. 93 testes aprovados, incluindo regressão sem resposta versus fila; sintaxe e diff verificados.

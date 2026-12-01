@@ -405,7 +405,7 @@ router.get('/listas', async (req, res) => {
             const stats = await pool.query(`
                 SELECT
                     COUNT(*) AS total,
-                    COUNT(*) FILTER (WHERE status IN ('qualificado', 'descartado')) AS qualificados,
+                    COUNT(*) FILTER (WHERE status != 'novo') AS qualificados,
                     COUNT(*) FILTER (WHERE status = 'descartado')  AS descartados,
                     COUNT(*) FILTER (WHERE status = 'sem_resposta') AS sem_resposta,
                     COUNT(*) FILTER (WHERE status = 'novo')        AS aguardando,
@@ -724,7 +724,7 @@ router.get('/dashboard', async (req, res) => {
             SELECT
                 u.id, u.nome, u.usuario,
                 COUNT(l.id) AS total,
-                COUNT(l.id) FILTER (WHERE l.status IN ('qualificado', 'descartado')) AS qualificados,
+                COUNT(l.id) FILTER (WHERE l.status != 'novo') AS qualificados,
                 COUNT(l.id) FILTER (WHERE l.status = 'descartado')  AS descartados,
                 COUNT(l.id) FILTER (WHERE l.status = 'novo')        AS aguardando
             FROM usuarios u
@@ -912,7 +912,7 @@ router.get('/dashboard/graficos', async (req, res) => {
            ===================== */
         const velResult = await pool.query(`
             SELECT
-                COUNT(*) FILTER (WHERE l.status IN ('qualificado', 'descartado')) AS trabalhados,
+                COUNT(*) FILTER (WHERE l.status != 'novo') AS trabalhados,
                 COUNT(*) FILTER (WHERE l.status = 'qualificado') AS qualificados
             FROM leads l
             WHERE 1=1 ${naoTeste('l')}
@@ -1033,7 +1033,7 @@ router.get('/dashboard/carteiras', async (req, res) => {
                 u.usuario,
                 u.tipo,
                 u.ultimo_acesso,
-                COUNT(l.id) FILTER (WHERE l.status IN ('qualificado', 'descartado')) AS total_qualificados,
+                COUNT(l.id) FILTER (WHERE l.status != 'novo') AS total_qualificados,
                 COUNT(l.id) FILTER (WHERE l.status = 'descartado')  AS total_descartados,
                 COUNT(l.id) FILTER (WHERE l.status = 'novo')        AS total_fila,
                 COUNT(l.id) AS total_carteira
@@ -1084,7 +1084,7 @@ router.get('/dashboard/carteiras', async (req, res) => {
                     u.nome,
                     u.usuario,
                     COUNT(l.id) AS recebeu,
-                    COUNT(l.id) FILTER (WHERE l.status IN ('qualificado', 'descartado')) AS qualificou,
+                    COUNT(l.id) FILTER (WHERE l.status != 'novo') AS qualificou,
                     COUNT(l.id) FILTER (WHERE l.status = 'novo')        AS fila,
                     COUNT(l.id) FILTER (WHERE l.status = 'descartado')  AS descartou
                 FROM usuarios u
@@ -1152,7 +1152,7 @@ router.get('/listas/:id/corretores', async (req, res) => {
                     WHERE lista_id = $1 AND corretor_id = u.id
                 ) AS participa,
                 COUNT(l.id) FILTER (WHERE l.lista_id = $1 AND l.status = 'novo')        AS pendentes_na_lista,
-                COUNT(l.id) FILTER (WHERE l.lista_id = $1 AND l.status IN ('qualificado', 'descartado')) AS qualificados_na_lista,
+                COUNT(l.id) FILTER (WHERE l.lista_id = $1 AND l.status != 'novo') AS qualificados_na_lista,
                 COUNT(l.id) FILTER (WHERE l.lista_id = $1) AS total_na_lista
             FROM usuarios u
             LEFT JOIN leads l ON l.corretor_id = u.id AND l.lista_id = $1

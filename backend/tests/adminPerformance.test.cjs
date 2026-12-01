@@ -34,3 +34,23 @@ test('renomear carteira valida entrada e atualiza somente o nome parametrizado',
  assert.equal(calls,0);const res=response();await route({params:{id:9},body:{nome:'  Lista   Dezembro  '}},res);assert.equal(res.code,200);assert.equal(res.data.nome,'Lista Dezembro');assert.equal(calls,1);
  const missing=response();await handlers({query:async()=>({rows:[]})}).get('PATCH /listas/:id/nome')({params:{id:99},body:{nome:'Lista'}},missing);assert.equal(missing.code,404);
 });
+
+test('progresso inclui sem resposta e mantém novo na fila no hub e na equipe da carteira',async()=>{
+ const statuses=[...Array(84).fill('qualificado'),...Array(64).fill('descartado'),'sem_resposta','sem_resposta','novo'];
+ const worked=statuses.filter(s=>s!=='novo').length;
+ const queries=[];
+ const pool={query:async(sql)=>{
+  queries.push(sql);
+  assert.doesNotMatch(sql,/status IN \('qualificado', 'descartado'\)/);
+  if(sql.includes('AS qualificou')){assert.match(sql,/WHERE l.status != 'novo'\) AS qualificou/);return {rows:[{lista_id:54,id:9,recebeu:151,qualificou:worked,fila:1,descartou:64}]};}
+  if(sql.includes('AS qualificados_na_lista')){assert.match(sql,/l.status != 'novo'\) AS qualificados_na_lista/);return {rows:[{id:9,participa:true,qualificados_na_lista:worked,total_na_lista:151,pendentes_na_lista:1}]};}
+  if(sql.includes('SELECT id, nome, mensagem_whatsapp'))return {rows:[{id:54,nome:'Novembro'}]};
+  if(sql.includes('FROM listas\n'))return {rows:[{id:54,nome:'Novembro',total:151,trabalhados:worked}]};
+  return {rows:[]};
+ }};
+ let data;const res={json(v){data=v;},status(){throw Error('Falha de consulta');}};
+ await handlers(pool).get('GET /dashboard/carteiras')({},res);
+ assert.equal(data.carteiras[0].corretores[0].qualificou,150);assert.equal(data.carteiras[0].corretores[0].fila,1);
+ await handlers(pool).get('GET /listas/:id/corretores')({params:{id:54}},res);
+ assert.equal(data.corretores[0].qualificados_na_lista,150);assert.equal(data.corretores[0].pendentes_na_lista,1);
+});
