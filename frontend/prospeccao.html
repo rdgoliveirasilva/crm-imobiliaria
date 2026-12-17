@@ -165,6 +165,7 @@
 
                 <button type="button" id="resumeProspecting" class="resume-prospecting" hidden>← Voltar à fila de prospecção</button>
                 <header class="lead-identity">
+                    <button type="button" id="openApproaches" class="approach-open" aria-label="Configurar abordagens do WhatsApp"><i class="far fa-comment-dots" aria-hidden="true"></i><span>Abordagens</span></button>
                     <h2 id="leadNome" tabindex="-1">—</h2>
                     <p class="lead-phone" id="leadTelefone">—</p>
                     <span class="lead-origem" id="leadOrigem">—</span>
@@ -368,6 +369,21 @@
     <div id="notifContainer"></div>
     <div class="toast" id="toast"></div>
 
+    <dialog id="approachDialog" class="approach-dialog" aria-labelledby="approachTitle">
+        <form id="approachForm">
+            <header><div><h2 id="approachTitle">Minhas abordagens</h2><p>Personalize suas mensagens para cada carteira.</p></div><button type="button" id="closeApproaches" class="approach-close" aria-label="Fechar">×</button></header>
+            <label>Carteira <select id="approachWallet" required><option value="">Selecione uma carteira</option></select></label>
+            <div id="approachFields" hidden>
+                <p class="approach-help">As saudações preenchidas são alternadas a cada abertura do WhatsApp. Use {nome}, {nome_completo}, {corretor}, {empresa} e {interesse} para personalizar.</p>
+                <label>Saudação 1 <textarea id="approach1" rows="3" maxlength="4000" required></textarea></label>
+                <label>Saudação 2 <small>Opcional</small><textarea id="approach2" rows="3" maxlength="4000"></textarea></label>
+                <label>Saudação 3 <small>Opcional</small><textarea id="approach3" rows="3" maxlength="4000"></textarea></label>
+                <label>Mensagem de acompanhamento <small>Usada ao voltar a um cliente pelo histórico</small><textarea id="approachFollow" rows="3" maxlength="4000"></textarea></label>
+                <div class="approach-actions"><button type="button" id="cancelApproaches">Cancelar</button><button type="submit" id="saveApproaches">Salvar abordagens</button></div>
+            </div>
+            <p id="approachFeedback" role="status" aria-live="polite"></p>
+        </form>
+    </dialog>
     <script src="js/api-client.js"></script>
     <script src="js/avatar.js"></script>
     <script src="js/contato-events.js"></script>

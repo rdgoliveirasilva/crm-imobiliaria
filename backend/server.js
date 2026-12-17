@@ -51,6 +51,7 @@ app.use('/api/admin/whatsapp', require('./routes/whatsapp')());
 app.use('/api/admin', require('./routes/admin'));
 
 // Corretor (genérico — vem depois)
+app.use('/api/corretor/abordagens', require('./routes/abordagens'));
 app.use('/api/corretor', require('./routes/corretor'));
 
 /* =========================================================

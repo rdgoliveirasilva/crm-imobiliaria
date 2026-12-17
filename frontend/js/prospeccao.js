@@ -21,6 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let leadsDaCarteiraAtual = [];
     let historyPage = 1, historyRequest = 0, historyTimer, leadRequest = 0;
     let agendamentosNotificados = {};
+    let preparandoWhatsApp = false;
 
     const LS_CARTEIRA_ATIVA = 'sr_carteira_ativa';
 
@@ -127,7 +128,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        if (btnModalWhatsApp) btnModalWhatsApp.addEventListener('click', () => { if (leadAtual) window.ContatoEvents?.record('whatsapp', leadAtual.id); });
+        if (btnModalWhatsApp) btnModalWhatsApp.addEventListener('click', e => { e.preventDefault(); void handleWhatsApp(); });
+        iniciarAbordagens();
         if (btnFecharLigar) btnFecharLigar.addEventListener('click', () => modalLigar.style.display = 'none');
         if (modalLigar) {
             modalLigar.addEventListener('click', (e) => {
@@ -403,6 +405,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             leadAtual = lead;
             processando = false;
+            if (btnWhatsApp) btnWhatsApp.querySelector('span').textContent = 'WhatsApp';
 
             if (leadNome)     leadNome.textContent = lead.nome;
             if (leadTelefone) leadTelefone.textContent = Acoes.formatarTelefone(lead.telefone) || lead.telefone;
@@ -538,22 +541,66 @@ document.addEventListener('DOMContentLoaded', () => {
     /* =========================================================
        WHATSAPP
        ========================================================= */
-    function handleWhatsApp() {
-        if (!leadAtual) return;
+    async function handleWhatsApp() {
+        if (!leadAtual || processando || preparandoWhatsApp) return;
+        const lead = leadAtual;
+        const numero = Acoes.normalizarTelefone(lead.telefone || '');
+        if (!numero) { mostrarToast('Telefone inválido.', 'error'); return; }
+        const janela = window.open('about:blank', '_blank');
+        if (!janela) { mostrarToast('Permita pop-ups para abrir o WhatsApp.', 'error'); return; }
+        janela.opener = null;
+        preparandoWhatsApp = true;
+        const tipo = $('resumeProspecting').hidden ? 'saudacao' : 'follow_up';
+        try {
+            const { mensagem } = await ApiClient.post(`/api/corretor/abordagens/${lead.lista_id}/proxima`, { tipo });
+            const url = Acoes.linkWhatsApp({ ...lead, lista_mensagem: mensagem }, AuthSession.getItem('sr_usuario') || 'Corretor');
+            janela.location.href = url;
+            window.ContatoEvents?.record('whatsapp', lead.id);
+            if (callNoticeText) callNoticeText.textContent = 'WhatsApp aberto com mensagem pronta. Registre o resultado abaixo.';
+            if (callNotice) callNotice.style.display = 'flex';
+            mostrarToast('WhatsApp aberto em nova aba.', 'success');
+        } catch (err) {
+            janela.close();
+            mostrarToast(err.message || 'Não foi possível preparar a mensagem.', 'error');
+        } finally { preparandoWhatsApp = false; }
+    }
 
-        window.ContatoEvents?.record('whatsapp', leadAtual.id);
-        const nomeCorretor = AuthSession.getItem('sr_usuario') || 'Corretor';
-        const res = Acoes.abrirWhatsApp(leadAtual, nomeCorretor);
-
-        if (!res.ok) {
-            mostrarToast(res.erro || 'Telefone inválido.', 'error');
-            return;
+    function iniciarAbordagens() {
+        const dialog=$('approachDialog'), select=$('approachWallet'), fields=$('approachFields'), feedback=$('approachFeedback');
+        let pedido=0, carregada='', suja=false, salvando=false;
+        const inputs=[1,2,3].map(n=>$('approach'+n));
+        const follow=$('approachFollow'), save=$('saveApproaches');
+        function alterarEstado(texto) { feedback.textContent=texto; }
+        async function carregar() {
+            const id=select.value, atual=++pedido;
+            fields.hidden=true; carregada=''; alterarEstado(id ? 'Carregando abordagens…' : 'Selecione uma carteira para editar.');
+            if(!id)return;
+            try {
+                const data=await ApiClient.get('/api/corretor/abordagens/'+id);
+                if(atual!==pedido)return;
+                inputs.forEach((el,i)=>el.value=data.saudacoes[i] || ''); follow.value=data.follow_up || '';
+                carregada=id; suja=false; fields.hidden=false; alterarEstado('');
+            } catch(err) { if(atual===pedido) alterarEstado(err.message || 'Não foi possível carregar.'); }
         }
-
-        if (callNoticeText) callNoticeText.textContent = 'WhatsApp aberto com mensagem pronta. Registre o resultado abaixo.';
-        if (callNotice)     callNotice.style.display = 'flex';
-
-        mostrarToast('WhatsApp aberto em nova aba.', 'success');
+        $('openApproaches').addEventListener('click', async () => {
+            select.innerHTML='<option value="">Selecione uma carteira</option>';
+            for(const c of minhasCarteiras){const option=document.createElement('option');option.value=c.id;option.textContent=c.nome;select.append(option);}
+            select.value=carteiraAtiva ? String(carteiraAtiva.id) : '';
+            fields.hidden=true; suja=false; dialog.showModal();
+            await carregar();
+        });
+        select.addEventListener('change',()=>{ if(suja && !confirm('Descartar alterações não salvas?')) {select.value=carregada;return;} void carregar(); });
+        $('approachForm').addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA')suja=true;});
+        function fechar(){ if(salvando)return; if(suja && !confirm('Descartar alterações não salvas?'))return; ++pedido; dialog.close(); }
+        $('closeApproaches').addEventListener('click',fechar); $('cancelApproaches').addEventListener('click',fechar);
+        dialog.addEventListener('cancel',e=>{if(salvando){e.preventDefault();return;} if(suja && !confirm('Descartar alterações não salvas?'))e.preventDefault(); else ++pedido;});
+        $('approachForm').addEventListener('submit',async e=>{
+            e.preventDefault(); if(!carregada || select.value!==carregada)return;
+            salvando=true; save.disabled=true; select.disabled=true; [...inputs,follow].forEach(el=>el.disabled=true); alterarEstado('Salvando…');
+            try {await ApiClient.put('/api/corretor/abordagens/'+carregada,{saudacoes:inputs.map(el=>el.value),follow_up:follow.value});suja=false;alterarEstado('Abordagens salvas para você.');}
+            catch(err){alterarEstado(err.message || 'Não foi possível salvar.');}
+            finally{salvando=false;save.disabled=false;select.disabled=false;[...inputs,follow].forEach(el=>el.disabled=false);}
+        });
     }
 
     /* =========================================================
@@ -1149,6 +1196,7 @@ document.addEventListener('DOMContentLoaded', () => {
             removerBadgeAgendamento();
             mostrarBadgeAgendamento(lead);
             $('resumeProspecting').hidden=false;
+            if (btnWhatsApp) btnWhatsApp.querySelector('span').textContent = 'Chamar novamente';
 
             if (resultList) {
                 resultList.querySelectorAll('.result-tag').forEach(btn => {

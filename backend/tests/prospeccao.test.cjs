@@ -118,7 +118,7 @@ test('abrir cliente do histórico preenche a ficha sem gravar qualificação',as
  const selected={id:42,nome:'Cliente',telefone:'16999999999',lista_nome:'Mensal',observacao:'Retorno combinado',resultado:'em_atendimento'};
  const resume={hidden:true},context={processando:false,leadRequest:0,leadAtual:null,$:()=>resume,
  ApiClient:{get:async url=>{assert.equal(url,'/api/corretor/lead/42');return {lead:selected};}},
- leadNome:{focus(){}},leadTelefone:{},leadOrigem:{},Acoes:{formatarTelefone:x=>x},removerBadgeAgendamento(){},mostrarBadgeAgendamento(){},resultList:null,observacao:{},callNotice:{style:{}},mostrarTelaLead(){},atualizarEstatisticas(){},leadState:{scrollIntoView(){}},mostrarToast(){},console};
+ leadNome:{focus(){}},leadTelefone:{},leadOrigem:{},btnWhatsApp:{querySelector:()=>({})},Acoes:{formatarTelefone:x=>x},removerBadgeAgendamento(){},mostrarBadgeAgendamento(){},resultList:null,observacao:{},callNotice:{style:{}},mostrarTelaLead(){},atualizarEstatisticas(){},leadState:{scrollIntoView(){}},mostrarToast(){},console};
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);await context.abrirLeadEspecifico(42);
  assert.equal(context.leadAtual,selected);assert.equal(context.observacao.value,'Retorno combinado');assert.equal(context.leadNome.textContent,'Cliente');assert.equal(resume.hidden,false);assert.equal(context.processando,false);
 });
@@ -133,4 +133,18 @@ test('ficha do histórico mostra data e botão de qualificação sem legenda dup
  assert.match(list.innerHTML,/Qualificado em: 24\/11\/26/);
  assert.match(list.innerHTML,/title="Requalificar cliente"/);assert.match(list.innerHTML,/fas fa-pen/);assert.doesNotMatch(list.innerHTML,/history-requalify|> Requalificar<\/span>/);
  assert.match(list.innerHTML,/16999999999/);assert.match(list.innerHTML,/Retornar após o almoço/);assert.match(list.innerHTML,/data-open-lead="7"/);
+});
+
+test('contato do histórico usa acompanhamento e fila usa saudações sem abrir duas janelas',async()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../../frontend/js/prospeccao.js'),'utf8');
+ const start=source.indexOf('async function handleWhatsApp()'),end=source.indexOf('    function iniciarAbordagens()',start);
+ const requests=[],opened=[],events=[],resume={hidden:false};let release;
+ const context={leadAtual:{id:9,lista_id:4,nome:'Ana',telefone:'16999999999'},processando:false,preparandoWhatsApp:false,$:()=>resume,
+  Acoes:{normalizarTelefone:()=> '5516999999999',linkWhatsApp:(lead)=>'https://wa.me/?text='+encodeURIComponent(lead.lista_mensagem)},
+  AuthSession:{getItem:()=> 'Corretor'},ApiClient:{post:(url,body)=>{requests.push({url,body});return new Promise(resolve=>{release=resolve;});}},
+  window:{open(){const w={location:{},close(){}};opened.push(w);return w;},ContatoEvents:{record:(...args)=>events.push(args)}},callNotice:null,callNoticeText:null,mostrarToast(){}};
+ vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+ const first=context.handleWhatsApp();await context.handleWhatsApp();assert.equal(opened.length,1);assert.equal(requests[0].body.tipo,'follow_up');
+ release({mensagem:'Retomar'});await first;assert.match(opened[0].location.href,/Retomar/);assert.equal(events[0][1],9);
+ resume.hidden=true;const next=context.handleWhatsApp();assert.equal(requests[1].body.tipo,'saudacao');release({mensagem:'Olá'});await next;
 });
