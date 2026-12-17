@@ -390,12 +390,14 @@ router.post('/leads/:id/resultado', async (req, res) => {
 
         const agendamentoLimpo = limparTimezone(agendamento_data);
 
+        await client.query('BEGIN');
         const leadCheck = await client.query(
-            'SELECT id FROM leads WHERE NOT EXISTS (SELECT 1 FROM listas vis WHERE vis.id = leads.lista_id AND vis.inativa_manual) AND id = $1 AND corretor_id = $2',
+            'SELECT id, lista_id, status FROM leads WHERE NOT EXISTS (SELECT 1 FROM listas vis WHERE vis.id = leads.lista_id AND vis.inativa_manual) AND id = $1 AND corretor_id = $2 FOR UPDATE',
             [leadId, corretorId]
         );
 
         if (!leadCheck.rows.length) {
+            await client.query('ROLLBACK');
             return res.status(404).json({ erro: 'Lead não encontrado ou não pertence a você.' });
         }
 
@@ -411,8 +413,6 @@ router.post('/leads/:id/resultado', async (req, res) => {
         } else {
             statusFinal = 'descartado';
         }
-
-        await client.query('BEGIN');
 
         await client.query(`
             UPDATE leads
@@ -430,6 +430,11 @@ router.post('/leads/:id/resultado', async (req, res) => {
             INSERT INTO historico (lead_id, corretor_id, acao, observacao)
             VALUES ($1, $2, $3, $4)
         `, [leadId, corretorId, resultado, observacao]);
+
+        if (leadCheck.rows[0].status === 'novo' && statusFinal === 'qualificado') {
+            await client.query(`UPDATE abordagens_corretor SET proxima_saudacao = proxima_saudacao + 1
+                WHERE corretor_id = $1 AND lista_id = $2`, [corretorId, leadCheck.rows[0].lista_id]);
+        }
 
         if (resultado === 'sem_resposta') {
             await client.query(`

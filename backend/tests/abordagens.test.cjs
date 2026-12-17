@@ -22,14 +22,16 @@ function criarRotas(){
   throw Error('SQL inesperado');
  }};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../routes/abordagens.js'),'utf8'),{module:{exports:{}},console,require(name){if(name==='express')return {Router:()=>router};if(name==='../config/db')return {pool};return {};}});
- return handlers;
+ return {handlers,dados};
 }
 async function chamar(fn,id,usuario,body){let status=200,payload;await fn({params:{id:String(id)},usuario:{id:usuario},body},{status(n){status=n;return this;},json(v){payload=v;return this;}});return {status,payload};}
 test('abordagens pertencem ao corretor e alternam por carteira, com retorno independente',async()=>{
- const h=criarRotas();
+ const {handlers:h,dados}=criarRotas();
  let r=await chamar(h['GET /:id'],10,1);assert.equal(r.payload.saudacoes[0],'Padrão {nome}');
  r=await chamar(h['PUT /:id'],10,1,{saudacoes:['Um','Dois','Três'],follow_up:'Retorno'});assert.equal(r.status,200);
- for(const msg of ['Um','Dois','Três','Um']) {r=await chamar(h['POST /:id/proxima'],10,1,{tipo:'saudacao'});assert.equal(r.payload.mensagem,msg);}
+ for(let count=0;count<16;count++) {dados.get('1:10').proxima_saudacao=count;for(let abertura=0;abertura<2;abertura++){r=await chamar(h['POST /:id/proxima'],10,1,{tipo:'saudacao'});assert.equal(r.payload.mensagem,['Um','Dois','Três'][Math.floor(count/5)%3]);}}
+ r=await chamar(h['PUT /:id'],10,1,{saudacoes:['Um','','Três'],follow_up:'Retorno'});
+ for(const [count,msg] of [[0,'Um'],[4,'Um'],[5,'Três'],[9,'Três'],[10,'Um']]){dados.get('1:10').proxima_saudacao=count;r=await chamar(h['POST /:id/proxima'],10,1,{tipo:'saudacao'});assert.equal(r.payload.mensagem,msg);}
  r=await chamar(h['POST /:id/proxima'],10,1,{tipo:'follow_up'});assert.equal(r.payload.mensagem,'Retorno');
  r=await chamar(h['POST /:id/proxima'],10,2,{tipo:'saudacao'});assert.equal(r.payload.mensagem,'Padrão {nome}');
  r=await chamar(h['GET /:id'],10,3);assert.equal(r.status,404);

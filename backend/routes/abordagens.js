@@ -51,12 +51,9 @@ router.post('/:id/proxima', async (req,res) => {
             const r = await pool.query('SELECT follow_up FROM abordagens_corretor WHERE corretor_id=$1 AND lista_id=$2', [req.usuario.id,lista.id]);
             return res.json({mensagem:r.rows[0]?.follow_up || followPadrao});
         }
-        const r = await pool.query(`INSERT INTO abordagens_corretor(corretor_id,lista_id,saudacoes,proxima_saudacao)
-          VALUES($1,$2,$3::jsonb,1) ON CONFLICT(corretor_id,lista_id) DO UPDATE
-          SET proxima_saudacao=abordagens_corretor.proxima_saudacao+1
-          RETURNING saudacoes, proxima_saudacao`, [req.usuario.id,lista.id,JSON.stringify([lista.mensagem_whatsapp?.trim() || padrao])]);
-        const row=r.rows[0], opcoes=row.saudacoes.length ? row.saudacoes : [lista.mensagem_whatsapp?.trim() || padrao];
-        res.json({mensagem:opcoes[(row.proxima_saudacao-1)%opcoes.length]});
+        const r = await pool.query('SELECT saudacoes, proxima_saudacao FROM abordagens_corretor WHERE corretor_id=$1 AND lista_id=$2', [req.usuario.id,lista.id]);
+        const row=r.rows[0], opcoes=row?.saudacoes?.length ? row.saudacoes : [lista.mensagem_whatsapp?.trim() || padrao];
+        res.json({mensagem:opcoes[Math.floor((row?.proxima_saudacao || 0)/5)%opcoes.length]});
     } catch(e) { console.error('[abordagens]',e.message); res.status(500).json({erro:'Não foi possível preparar a mensagem.'}); }
 });
 module.exports = router;

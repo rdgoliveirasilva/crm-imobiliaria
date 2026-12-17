@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 function routes(pool) {
     const handlers = new Map();
-    const router = { use() {}, get(url, fn) { handlers.set(url, fn); }, post() {}, patch() {}, delete() {}, put() {} };
+    const router = { use() {}, get(url, fn) { handlers.set(url, fn); }, post(url, fn) { handlers.set(url, fn); }, patch() {}, delete() {}, put() {} };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../routes/corretor.js'), 'utf8'), {
         module: { exports: {} }, console: { error() {}, log() {} }, require(name) {
             if (name === 'express') return { Router: () => router };
@@ -159,4 +159,15 @@ test('falha ao requalificar impede abertura do WhatsApp e informa o corretor',as
   window:{open:()=>janela},mostrarToast:msg=>avisos.push(msg)};
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);await context.handleWhatsApp();
  assert.equal(janela.fechada,true);assert.equal(janela.location.href,undefined);assert.match(avisos[0],/requalificar/);
+});
+
+test('primeira qualificação de cliente novo avança contador transacional apenas uma vez',async()=>{
+ let status='novo';const sqls=[];let contador=0;
+ const client={async query(sql,params){sqls.push(sql);if(sql.startsWith('SELECT id, lista_id, status'))return {rows:[{id:7,lista_id:10,status}]};if(sql.includes('UPDATE leads')){status=params[0];return {rows:[]};}if(sql.includes('UPDATE abordagens_corretor')){contador++;assert.equal(params[0],1);assert.equal(params[1],10);}return {rows:[]};},release(){}};
+ const handlers=routes({connect:async()=>client});
+ async function registrar(resultado){let saida;await handlers.get('/leads/:id/resultado')({params:{id:'7'},usuario:{id:1},body:{resultado}},{status(){return this;},json(data){saida=data;}});assert.equal(saida.ok,true);}
+ await registrar('mensagem_enviada');await registrar('em_atendimento');assert.equal(contador,1);
+ status='novo';await registrar('sem_interesse');assert.equal(contador,1);
+ status='novo';await registrar('sem_resposta');assert.equal(contador,1);
+ assert.ok(sqls.some(sql=>sql.includes('FOR UPDATE')));
 });
