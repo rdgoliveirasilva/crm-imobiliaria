@@ -554,9 +554,16 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const { mensagem } = await ApiClient.post(`/api/corretor/abordagens/${lead.lista_id}/proxima`, { tipo });
             const url = Acoes.linkWhatsApp({ ...lead, lista_mensagem: mensagem }, AuthSession.getItem('sr_usuario') || 'Corretor');
+            if (tipo === 'follow_up') {
+                await ApiClient.patch(`/api/corretor/leads/${lead.id}/qualificacao`, { resultado: 'follow_up' });
+                lead.resultado = 'follow_up';
+                atualizarCardHistorico(lead.id, 'follow_up');
+                window.ContatoEvents?.record('qualificacao', lead.id);
+                void atualizarEstatisticas();
+            }
             janela.location.href = url;
             window.ContatoEvents?.record('whatsapp', lead.id);
-            if (callNoticeText) callNoticeText.textContent = 'WhatsApp aberto com mensagem pronta. Registre o resultado abaixo.';
+            if (callNoticeText) callNoticeText.textContent = tipo === 'follow_up' ? 'WhatsApp aberto e cliente requalificado como Follow Up.' : 'WhatsApp aberto com mensagem pronta. Registre o resultado abaixo.';
             if (callNotice) callNotice.style.display = 'flex';
             mostrarToast('WhatsApp aberto em nova aba.', 'success');
         } catch (err) {
@@ -591,6 +598,16 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         select.addEventListener('change',()=>{ if(suja && !confirm('Descartar alterações não salvas?')) {select.value=carregada;return;} void carregar(); });
         $('approachForm').addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA')suja=true;});
+        $('approachForm').addEventListener('click', e => {
+            const button=e.target.closest('[data-approach-var]');
+            if(!button || salvando) return;
+            const campo=$(button.dataset.target), valor=button.dataset.approachVar;
+            if(!campo || campo.disabled) return;
+            const inicio=campo.selectionStart, fim=campo.selectionEnd;
+            if(campo.value.length - (fim-inicio) + valor.length > campo.maxLength) { alterarEstado('Limite de caracteres atingido.'); return; }
+            campo.setRangeText(valor, inicio, fim, 'end');
+            campo.focus(); suja=true; alterarEstado('');
+        });
         function fechar(){ if(salvando)return; if(suja && !confirm('Descartar alterações não salvas?'))return; ++pedido; dialog.close(); }
         $('closeApproaches').addEventListener('click',fechar); $('cancelApproaches').addEventListener('click',fechar);
         dialog.addEventListener('cancel',e=>{if(salvando){e.preventDefault();return;} if(suja && !confirm('Descartar alterações não salvas?'))e.preventDefault(); else ++pedido;});
@@ -1196,7 +1213,7 @@ document.addEventListener('DOMContentLoaded', () => {
             removerBadgeAgendamento();
             mostrarBadgeAgendamento(lead);
             $('resumeProspecting').hidden=false;
-            if (btnWhatsApp) btnWhatsApp.querySelector('span').textContent = 'Chamar novamente';
+            if (btnWhatsApp) btnWhatsApp.querySelector('span').textContent = 'Follow Up';
 
             if (resultList) {
                 resultList.querySelectorAll('.result-tag').forEach(btn => {

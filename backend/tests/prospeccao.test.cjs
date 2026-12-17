@@ -87,7 +87,7 @@ test('qualificação confirmada limpa cliente anterior e busca próximo sem agua
 });
 test('telemetria de qualificação ocorre no clique e não na atualização dos contadores',async()=>{
  const source=fs.readFileSync(path.join(__dirname,'../../frontend/js/prospeccao.js'),'utf8');
- const before=source.slice(source.indexOf('const tag = btn.dataset.tag;'),source.indexOf('async function handleTagClick'));
+ const before=source.slice(source.indexOf('const tag = btn.dataset.tag;'),source.indexOf('function handleLigar'));
  assert.doesNotMatch(before,/record\('qualificacao'/);
  const handler=source.slice(source.indexOf('async function handleTagClick'),source.indexOf('async function handleTagClick')+500);
  const calls=[];
@@ -138,13 +138,25 @@ test('ficha do histórico mostra data e botão de qualificação sem legenda dup
 test('contato do histórico usa acompanhamento e fila usa saudações sem abrir duas janelas',async()=>{
  const source=fs.readFileSync(path.join(__dirname,'../../frontend/js/prospeccao.js'),'utf8');
  const start=source.indexOf('async function handleWhatsApp()'),end=source.indexOf('    function iniciarAbordagens()',start);
- const requests=[],opened=[],events=[],resume={hidden:false};let release;
+ const requests=[],opened=[],events=[],patches=[],updates=[],resume={hidden:false};let release;
  const context={leadAtual:{id:9,lista_id:4,nome:'Ana',telefone:'16999999999'},processando:false,preparandoWhatsApp:false,$:()=>resume,
   Acoes:{normalizarTelefone:()=> '5516999999999',linkWhatsApp:(lead)=>'https://wa.me/?text='+encodeURIComponent(lead.lista_mensagem)},
-  AuthSession:{getItem:()=> 'Corretor'},ApiClient:{post:(url,body)=>{requests.push({url,body});return new Promise(resolve=>{release=resolve;});}},
+  AuthSession:{getItem:()=> 'Corretor'},ApiClient:{post:(url,body)=>{requests.push({url,body});return new Promise(resolve=>{release=resolve;});},patch:async(url,body)=>patches.push({url,body})},atualizarCardHistorico:(id,tag)=>updates.push([id,tag]),atualizarEstatisticas(){},
   window:{open(){const w={location:{},close(){}};opened.push(w);return w;},ContatoEvents:{record:(...args)=>events.push(args)}},callNotice:null,callNoticeText:null,mostrarToast(){}};
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);
  const first=context.handleWhatsApp();await context.handleWhatsApp();assert.equal(opened.length,1);assert.equal(requests[0].body.tipo,'follow_up');
- release({mensagem:'Retomar'});await first;assert.match(opened[0].location.href,/Retomar/);assert.equal(events[0][1],9);
- resume.hidden=true;const next=context.handleWhatsApp();assert.equal(requests[1].body.tipo,'saudacao');release({mensagem:'Olá'});await next;
+ release({mensagem:'Retomar'});await first;assert.match(opened[0].location.href,/Retomar/);assert.equal(events[0][1],9);assert.equal(patches[0].url,'/api/corretor/leads/9/qualificacao');assert.equal(patches[0].body.resultado,'follow_up');assert.deepEqual(updates,[[9,'follow_up']]);
+ resume.hidden=true;const next=context.handleWhatsApp();assert.equal(requests[1].body.tipo,'saudacao');release({mensagem:'Olá'});await next;assert.equal(patches.length,1);
+});
+
+test('falha ao requalificar impede abertura do WhatsApp e informa o corretor',async()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../../frontend/js/prospeccao.js'),'utf8');
+ const start=source.indexOf('async function handleWhatsApp()'),end=source.indexOf('    function iniciarAbordagens()',start);
+ const janela={location:{},close(){this.fechada=true;}},avisos=[];
+ const context={leadAtual:{id:9,lista_id:4,telefone:'16999999999'},processando:false,preparandoWhatsApp:false,$:()=>({hidden:false}),
+  Acoes:{normalizarTelefone:()=> '5516999999999',linkWhatsApp:()=> 'https://wa.me/55'},AuthSession:{getItem:()=> 'Corretor'},
+  ApiClient:{post:async()=>({mensagem:'Oi'}),patch:async()=>{throw Error('Não foi possível requalificar');}},
+  window:{open:()=>janela},mostrarToast:msg=>avisos.push(msg)};
+ vm.createContext(context);vm.runInContext(source.slice(start,end),context);await context.handleWhatsApp();
+ assert.equal(janela.fechada,true);assert.equal(janela.location.href,undefined);assert.match(avisos[0],/requalificar/);
 });
