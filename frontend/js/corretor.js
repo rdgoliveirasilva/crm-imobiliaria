@@ -577,7 +577,7 @@ function labelTag(tag) {
         const altura = viewport?.height || window.innerHeight;
         const rect = ancora.getBoundingClientRect();
         menu.style.maxHeight = Math.max(80, altura - 16) + 'px';
-        const width = Math.min(300, largura - 16);
+        const width = Math.min(menu.classList.contains('tag-editor') ? 320 : 300, largura - 16);
         menu.style.setProperty('width', width + 'px', 'important');
         const height = Math.min(menu.scrollHeight, altura - 16);
         const top = rect.bottom + 8 + height <= y + altura - 8 ? rect.bottom + 8 : Math.max(y + 8, rect.top - height - 8);

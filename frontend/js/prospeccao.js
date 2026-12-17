@@ -957,24 +957,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         document.body.appendChild(editor);
 
+        const viewport = window.visualViewport;
+        const x = viewport?.offsetLeft || 0, y = viewport?.offsetTop || 0;
+        const largura = viewport?.width || window.innerWidth;
+        const altura = viewport?.height || window.innerHeight;
         const rect = btn.getBoundingClientRect();
-        const editorWidth = 260;
-        const margem = 8;
-
-        let left = rect.right - editorWidth;
-        let top = rect.bottom + margem;
-
-        if (left < margem) left = margem;
-        if (left + editorWidth > window.innerWidth - margem) {
-            left = window.innerWidth - editorWidth - margem;
-        }
-        if (top + 400 > window.innerHeight) {
-            top = rect.top - Math.min(400, window.innerHeight - rect.top) - margem;
-            if (top < margem) top = margem;
-        }
-
-        editor.style.left = `${left}px`;
-        editor.style.top  = `${top}px`;
+        const larguraEditor = Math.min(320, largura - 16);
+        editor.style.setProperty('width', larguraEditor + 'px', 'important');
+        editor.style.maxHeight = Math.max(80, altura - 16) + 'px';
+        const alturaEditor = Math.min(editor.scrollHeight, altura - 16);
+        const top = rect.bottom + 8 + alturaEditor <= y + altura - 8
+            ? rect.bottom + 8 : Math.max(y + 8, rect.top - alturaEditor - 8);
+        editor.style.left = Math.max(x + 8, Math.min(rect.right - larguraEditor, x + largura - larguraEditor - 8)) + 'px';
+        editor.style.top = Math.max(y + 8, Math.min(top, y + altura - alturaEditor - 8)) + 'px';
 
         editor.querySelector('.tag-editor-close').addEventListener('click', () => editor.remove());
 

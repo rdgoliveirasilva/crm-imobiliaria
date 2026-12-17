@@ -3171,8 +3171,9 @@ button.tag-editavel,
 
 .tag-editor {
     position: fixed !important;
-    width: 260px !important;
+    width: 320px !important;
     max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px);
     background: var(--white, #fff) !important;
     border: 1px solid rgba(0, 44, 97, 0.1) !important;
     border-radius: 14px !important;
@@ -3254,6 +3255,7 @@ button.tag-editavel,
     gap: 0.5rem !important;
     width: 100% !important;
     box-sizing: border-box !important;
+    flex: 0 0 auto;
 }
 
 .tag-opcao i {
