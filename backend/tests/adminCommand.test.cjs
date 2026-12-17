@@ -209,3 +209,23 @@ test('filtrar atenção omite carteiras inativadas manualmente',async()=>{
  f.testApi.state.filter='atencao';assert.match(f.testApi.walletHub(),/data-wallet="1"/);
  assert.doesNotMatch(f.testApi.walletHub(true,'inactive'),/data-wallet="2"/);
 });
+
+test('detalhes da carteira organizam resumo, equipe, contatos e atividade por tarefa',async()=>{
+ const urls=[];
+ const f=fixture(async url=>{urls.push(url);
+  if(url==='/api/admin/dashboard/graficos?lista_id=23')return sample['/api/admin/dashboard/graficos'];
+  if(url==='/api/admin/listas/23/corretores')return {corretores:[{nome:'Ana',participa:true,total_na_lista:10,qualificados_na_lista:4}]};
+  if(url.startsWith('/api/admin/listas/23/contatos?'))return {pagina:1,paginas:1,total:1,contatos:[{nome:'Cliente',telefone:'11999999999',status:'novo'}]};
+  return sample[url];
+ });
+ await f.api.refresh();
+ await f.testApi.open('wallet',23);let html=f.element('ccDrawerContent').innerHTML;
+ assert.match(html,/Progresso da carteira/);assert.match(html,/data-tag="sem_qualificacao"/);assert.match(html,/data-scope="wallet"/);assert.doesNotMatch(html,/cc-health-flow|Desempenho individual/);
+ await f.testApi.open('wallet',23,'equipe');html=f.element('ccDrawerContent').innerHTML;
+ assert.match(html,/Equipe da carteira/);assert.match(html,/Ana/);assert.match(html,/data-manage-team="23"/);assert.doesNotMatch(html,/data-manage-wallet/);
+ await f.testApi.open('wallet',23,'contatos');html=f.element('ccDrawerContent').innerHTML;
+ assert.match(html,/Buscar contatos/);assert.match(html,/data-manage-wallet="23"/);assert.match(f.element('ccContacts').innerHTML,/Cliente/);
+ await f.testApi.open('wallet',23,'atividades');html=f.element('ccDrawerContent').innerHTML;
+ assert.match(html,/ccDrawerChart/);assert.match(html,/Atividade por dia/);assert.match(html,/Requalificações/);
+ assert.ok(urls.some(url=>url.startsWith('/api/admin/listas/23/contatos?')));
+});

@@ -14,7 +14,7 @@
         }
         if(!document.querySelector('.mobile-bottom-nav')){
             const mobile=document.createElement('nav');mobile.className='mobile-only mobile-bottom-nav';mobile.setAttribute('aria-label','Navegação principal');
-            mobile.innerHTML='<a href="corretor.html"><i class="fas fa-house"></i><span>Início</span></a><a href="prospeccao.html?visao=geral" class="mobile-prospect"><i class="fas fa-bolt"></i><span>Prospecção</span></a><a href="empreendimentos.html"><i class="far fa-building"></i><span>Empreendimentos</span></a>';body.append(mobile);
+            mobile.innerHTML='<a href="corretor.html"><i class="fas fa-house"></i><span>Início</span></a><a href="prospeccao.html?visao=geral" class="mobile-prospect"><i class="fas fa-bolt"></i><span>Prospecção</span></a><a href="empreendimentos.html"><i class="far fa-building"></i><span>Imóveis</span></a>';body.append(mobile);
         }
         const account=document.querySelector('.header-user');
         const toolbar=document.createElement('div');toolbar.className='broker-inner-toolbar';

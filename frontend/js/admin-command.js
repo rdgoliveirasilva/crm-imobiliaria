@@ -50,6 +50,7 @@
         const total=sum(items.map(i=>i.value));
         const worked=total-sum(items.filter(i=>i.key==='sem_qualificacao').map(i=>i.value));
         const style=key=>tagStyles[key]||['#8ba2c5','circle'];
+        if(scope==='wallet') return `<div class="cc-wallet-status-list" aria-label="Contatos por qualificação">${items.map(i=>`<button type="button" class="cc-wallet-status" data-tag="${esc(i.key)}" data-scope="wallet" style="--tag:${style(i.key)[0]}" aria-label="Ver ${fmt(i.value)} contatos: ${esc(i.label)}"><span class="cc-wallet-status-icon" aria-hidden="true"><i class="fas fa-${style(i.key)[1]}"></i></span><span class="cc-wallet-status-name">${esc(i.label)}</span><span class="cc-wallet-status-count">${fmt(i.value)} <small>${pct(i.value,total)}%</small></span><i class="fas fa-chevron-right cc-wallet-status-arrow" aria-hidden="true"></i></button>`).join('')}</div>`;
         return `<div class="cc-health-summary"><span>${fmt(total)} contatos na seleção</span><strong>${pct(worked,total)}% da base trabalhada</strong></div>
             <div class="cc-health-bar" aria-hidden="true">${items.map(i=>`<span style="flex:${i.value};background:${style(i.key)[0]}" title="${esc(i.label)}: ${fmt(i.value)}"></span>`).join('')}</div>
             <p class="cc-health-hint">Selecione uma qualificação para ver os clientes <span aria-hidden="true">→</span></p>
@@ -163,7 +164,9 @@
         previousFocus?.focus();
     }
     async function open(type,id,tab='geral') {
-        if(!state.drawer) previousFocus=document.activeElement;
+        clearTimeout(contactTimer);
+        const opening=!state.drawer;
+        if(opening) previousFocus=document.activeElement;
         state.drawer={type,id,tab}; state.page=1;
         const item=type==='wallet'?state.wallets.find(w=>w.lista_id===id):state.users.find(u=>u.id===id);
         if(!item) return;
@@ -172,7 +175,7 @@
         $('ccWalletRename')?.remove();
         if(type==='wallet') {
             const section=document.createElement('div');section.id='ccWalletRename';section.className='cc-wallet-rename';
-            section.innerHTML='<button type="button" data-rename-toggle><i class="fas fa-pen" aria-hidden="true"></i> Renomear carteira</button><form hidden><label>Novo nome<input name="nome" maxlength="120" required autocomplete="off"></label><div><button type="submit">Salvar nome</button> <button type="button" data-rename-cancel>Cancelar</button></div><p role="status"></p></form>';
+            section.innerHTML='<button type="button" data-rename-toggle><i class="fas fa-pen" aria-hidden="true"></i> Renomear</button><form hidden><label>Novo nome<input name="nome" maxlength="120" required autocomplete="off"></label><div><button type="submit">Salvar nome</button> <button type="button" data-rename-cancel>Cancelar</button></div><p role="status"></p></form>';
             $('ccDrawerTabs').before(section);
             const form=section.querySelector('form'),input=form.elements.nome,toggle=section.querySelector('[data-rename-toggle]');
             input.value=item.nome;
@@ -191,8 +194,8 @@
         }
         $('ccDrawerSubtitle').textContent=type==='wallet'?`${fmt(item.total)} contatos · base sem teste`:`${item.ativo===false?'Inativo':'Ativo'} · ${item.tipo==='teste'?'Usuário de teste':'Corretor'}`;
         const tabs=type==='wallet'?[['geral','Visão geral'],['equipe','Equipe'],['contatos','Contatos'],['atividades','Atividades']]:[['geral','Visão geral'],['qualificacoes','Qualificações'],['requalificacoes','Requalificações'],['acesso','Acesso']];
-        $('ccDrawerTabs').innerHTML=tabs.map(([key,label])=>`<button role="tab" aria-selected="${key===tab}" class="${key===tab?'active':''}" data-drawer-tab="${key}">${label}</button>`).join('');
-        $('ccDrawerClose').focus();
+        $('ccDrawerTabs').innerHTML=tabs.map(([key,label])=>`<button type="button" ${key===tab?'aria-current="page"':''} class="${key===tab?'active':''}" data-drawer-tab="${key}">${label}</button>`).join('');
+        if(opening) $('ccDrawerClose').focus(); else $('ccDrawerTabs').querySelector('[aria-current]')?.focus();
         await renderDrawer();
     }
     async function renderDrawer() {
@@ -203,16 +206,16 @@
         try {
             if(current.type==='wallet') {
                 const w=state.wallets.find(w=>w.lista_id===current.id),n=walletNumbers(w);
-                if(current.tab==='contatos') {body.innerHTML=`<label class="cc-search"><i class="fas fa-search"></i><input id="ccContactSearch" placeholder="Nome ou telefone" aria-label="Buscar contatos"></label><div id="ccContacts"></div>`;await contacts(1);return;}
+                if(current.tab==='contatos') {body.innerHTML=`<div class="cc-wallet-section-heading"><div><h3>Contatos da carteira</h3><p>Pesquise pelo nome ou telefone.</p></div><button type="button" class="cc-wallet-action" data-manage-wallet="${w.lista_id}">Gerenciar contatos</button></div><label class="cc-search"><i class="fas fa-search" aria-hidden="true"></i><input id="ccContactSearch" placeholder="Nome ou telefone" aria-label="Buscar contatos"></label><div id="ccContacts"></div>`;await contacts(1);return;}
                 if(current.tab==='equipe') {
                     const data=await ApiClient.get(`/api/admin/listas/${w.lista_id}/corretores`);if(request!==state.serial)return;
-                    body.innerHTML=panel('Equipe da carteira','Participantes atuais e contatos atribuídos',data.corretores.filter(c=>c.participa||c.total_na_lista>0).map(c=>`<div class="cc-team-detail"><strong>${esc(c.nome)}</strong><small>${c.participa?'Participante':'Possui clientes · fora da distribuição'}</small><p>${fmt(c.qualificados_na_lista)} trabalhados / ${fmt(c.total_na_lista)} contatos</p><progress value="${num(c.qualificados_na_lista)}" max="${Math.max(1,num(c.total_na_lista))}"></progress></div>`).join('')||empty('Sem participantes.'))+`<button data-manage-wallet="${w.lista_id}">Gerenciar corretores e carteira →</button>`;return;
+                    body.innerHTML=`<div class="cc-wallet-section-heading"><div><h3>Equipe da carteira</h3><p>Participantes e clientes atribuídos.</p></div><button type="button" class="cc-wallet-action" data-manage-team="${w.lista_id}">Gerenciar equipe</button></div>`+`<div class="cc-wallet-team">${data.corretores.filter(c=>c.participa||c.total_na_lista>0).map(c=>`<div class="cc-team-detail"><strong>${esc(c.nome)}</strong><small>${c.participa?'Participante':'Possui clientes · fora da distribuição'}</small><p>${fmt(c.qualificados_na_lista)} trabalhados de ${fmt(c.total_na_lista)} contatos</p><progress value="${num(c.qualificados_na_lista)}" max="${Math.max(1,num(c.total_na_lista))}"></progress></div>`).join('')||empty('Nenhum corretor vinculado ou com clientes atribuídos.')}</div>`;return;
                 }
                 const g=await ApiClient.get(`/api/admin/dashboard/graficos?lista_id=${w.lista_id}`);if(request!==state.serial)return;
                 if(current.tab==='atividades') {
-                    body.innerHTML=panel('Atividade diária','Eventos de qualificação dos últimos 30 dias',`<div class="cc-table-scroll"><table class="cc-table"><thead><tr><th>Dia</th><th>Primeiras</th><th>Descartados</th><th>Requalificações</th></tr></thead><tbody>${g.linha.labels.map((d,i)=>`<tr><td>${esc(d)}</td><td>${fmt(g.linha.qualificados[i])}</td><td>${fmt(g.linha.descartados[i])}</td><td>${fmt(g.linha.requalificados?.[i])}</td></tr>`).reverse().join('')}</tbody></table></div>`);return;
+                    body.innerHTML=`<div class="cc-wallet-section-heading"><div><h3>Atividade da carteira</h3><p>Eventos de qualificação nos últimos 30 dias.</p></div></div><div class="cc-wallet-chart"><canvas id="ccDrawerChart" aria-label="Evolução diária das qualificações" role="img"></canvas></div>`+panel('Atividade por dia','Primeiras qualificações, descartes e requalificações',`<div class="cc-table-scroll"><table class="cc-table"><thead><tr><th>Dia</th><th>Primeiras</th><th>Descartados</th><th>Requalificações</th></tr></thead><tbody>${g.linha.labels.map((d,i)=>`<tr><td>${esc(d)}</td><td>${fmt(g.linha.qualificados[i])}</td><td>${fmt(g.linha.descartados[i])}</td><td>${fmt(g.linha.requalificados?.[i])}</td></tr>`).reverse().join('')}</tbody></table></div>`);chart('ccDrawerChart',g.linha);return;
                 }
-                body.innerHTML=panel('Progresso da carteira',`${fmt(n.worked)} trabalhados de ${fmt(n.total)} contatos`,`<div class="cc-drawer-progress"><strong>${n.progress}%</strong><progress value="${n.worked}" max="${Math.max(1,n.total)}"></progress></div>${tags(g.donut,'wallet')}`)+panel('Desempenho individual','Clientes trabalhados, incluindo sem resposta / recebidos',(w.corretores||[]).map(c=>`<div class="cc-team-detail"><strong>${esc(c.nome)}</strong><p>${fmt(c.qualificou)} / ${fmt(c.recebeu)} · ${pct(c.qualificou,c.recebeu)}%</p><progress value="${num(c.qualificou)}" max="${Math.max(1,num(c.recebeu))}"></progress></div>`).join('')||empty('Sem clientes atribuídos.'))+panel('Evolução da carteira','Últimos 30 dias','<div class="cc-chart"><canvas id="ccDrawerChart"></canvas></div>');chart('ccDrawerChart',g.linha);
+                body.innerHTML=`<section class="cc-wallet-summary" aria-label="Progresso da carteira"><div class="cc-wallet-summary-heading"><div><h3>Progresso da carteira</h3><p>${fmt(n.worked)} de ${fmt(n.total)} contatos trabalhados</p></div><strong>${n.progress}%</strong></div><progress value="${n.worked}" max="${Math.max(1,n.total)}" aria-label="Progresso da carteira"></progress><div class="cc-wallet-summary-totals"><span><b>${fmt(n.worked)}</b> trabalhados</span><span><b>${fmt(n.pending)}</b> pendentes</span></div></section><section class="cc-wallet-distribution"><div class="cc-wallet-section-heading"><div><h3>Qualificações</h3><p>Selecione uma situação para consultar os contatos.</p></div></div>${tags(g.donut,'wallet')}</section>`;
             } else {
                 const u=state.users.find(u=>u.id===current.id),n=userNumbers(u),summary=state.summary.find(c=>c.id===u.id);
                 if(current.tab==='requalificacoes') {body.innerHTML=empty('O total e o histórico de requalificações individuais não estão disponíveis na API atual. Nenhuma estimativa foi aplicada.');return;}
@@ -225,11 +228,12 @@
         } catch(error) {if(request===state.serial)body.innerHTML=`${empty('Não foi possível carregar os detalhes.')}<button data-retry-drawer> Tentar novamente</button>`;}
     }
     async function contacts(page) {
+        if(state.drawer?.type!=='wallet'||state.drawer.tab!=='contatos'||!$('ccContacts'))return;
         const request=++state.serial,id=state.drawer?.id,search=$('ccContactSearch')?.value||'';
         $('ccContacts').innerHTML=empty('Carregando contatos…');
         try {const data=await ApiClient.get(`/api/admin/listas/${id}/contatos?`+new URLSearchParams({pagina:page,busca:search}));if(request!==state.serial)return;
             state.page=data.pagina;
-            $('ccContacts').innerHTML=`<p class="cc-footnote">${fmt(data.total)} contatos · inclui usuários de teste quando presentes na lista</p>${data.contatos.map(c=>`<article class="cc-contact"><strong>${esc(c.nome)}</strong><a href="tel:${esc(String(c.telefone||'').replace(/[^+\d]/g,''))}">${esc(c.telefone)}</a><small>${esc(c.corretor_nome||'Sem responsável')} · ${esc(labels[c.resultado]||c.status)}</small></article>`).join('')||empty('Nenhum contato encontrado.')}<nav class="cc-pagination" aria-label="Páginas de contatos"><button data-page="${data.pagina-1}" ${data.pagina<=1?'disabled':''}>‹ Anterior</button><span>${data.pagina} / ${data.paginas}</span><button data-page="${data.pagina+1}" ${data.pagina>=data.paginas?'disabled':''}>Próxima ›</button></nav><button data-manage-wallet="${id}">Abrir manutenção dos contatos</button>`;
+            $('ccContacts').innerHTML=`<p class="cc-footnote">${fmt(data.total)} contatos · inclui usuários de teste quando presentes na lista</p>${data.contatos.map(c=>`<article class="cc-contact"><strong>${esc(c.nome)}</strong><a href="tel:${esc(String(c.telefone||'').replace(/[^+\d]/g,''))}">${esc(c.telefone)}</a><small>${esc(c.corretor_nome||'Sem responsável')} · ${esc(labels[c.resultado]||c.status)}</small></article>`).join('')||empty('Nenhum contato encontrado.')}<nav class="cc-pagination" aria-label="Páginas de contatos"><button data-page="${data.pagina-1}" ${data.pagina<=1?'disabled':''}>‹ Anterior</button><span>${data.pagina} / ${data.paginas}</span><button data-page="${data.pagina+1}" ${data.pagina>=data.paginas?'disabled':''}>Próxima ›</button></nav>`;
         } catch(error){if(request===state.serial)$('ccContacts').innerHTML=empty('Falha ao carregar contatos. Use a busca novamente para tentar.');}
     }
     async function refresh({background=false}={}) {
@@ -264,7 +268,7 @@
         $('ccCloseNewUser').onclick=()=>newUser.close();
         document.body.classList.add('cc-ready');
 
-        const overlay=document.createElement('div');overlay.id='ccOverlay';overlay.hidden=true;overlay.innerHTML=`<aside class="cc-drawer" role="dialog" aria-modal="true" aria-labelledby="ccDrawerTitle"><header><div><h2 id="ccDrawerTitle"></h2><p id="ccDrawerSubtitle"></p></div><button id="ccDrawerClose" aria-label="Fechar detalhes">×</button></header><nav id="ccDrawerTabs" role="tablist" aria-label="Detalhes"></nav><div id="ccDrawerContent"></div></aside>`;document.body.append(overlay);
+        const overlay=document.createElement('div');overlay.id='ccOverlay';overlay.hidden=true;overlay.innerHTML=`<aside class="cc-drawer" role="dialog" aria-modal="true" aria-labelledby="ccDrawerTitle"><header><div><h2 id="ccDrawerTitle"></h2><p id="ccDrawerSubtitle"></p></div><button id="ccDrawerClose" aria-label="Fechar detalhes">×</button></header><nav id="ccDrawerTabs" aria-label="Seções dos detalhes"></nav><div id="ccDrawerContent"></div></aside>`;document.body.append(overlay);
         $('ccDrawerClose').onclick=close;overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
         // Mova os controles existentes para preservar listeners, tema e menu da conta.
         const account=document.querySelector('.header-user');
@@ -322,12 +326,13 @@
             if(b.dataset.active){const u=state.users.find(u=>u.id===Number(b.dataset.active));close();actions.atividade?.(u);}
             if(b.dataset.access)open('user',Number(b.dataset.access),'acesso');
             if(b.dataset.manageWallet){const w=state.wallets.find(w=>w.lista_id===Number(b.dataset.manageWallet));close();actions.lista?.(w);}
+            if(b.dataset.manageTeam){const w=state.wallets.find(w=>w.lista_id===Number(b.dataset.manageTeam));if(w){close();actions.equipe?.(w);}}
             if(b.dataset.nav)navigate(b.dataset.nav);
             if(b.dataset.attention){if(state.attentionOpen){attentionDialog.close();}state.search='';state.hubPage=1;state.userAttention=b.dataset.attention==='users';state.teamPage=1;state.filter=b.dataset.attention==='wallets'?'atencao':'todas';navigate(b.dataset.attention==='wallets'?'listas':'corretores');}
             if(b.dataset.tag){if(state.attentionOpen)attentionDialog.close();const scope=b.dataset.scope;const wallet=scope==='wallet'?state.drawer?.id:'';const user=b.dataset.global?'':scope==='user'?state.drawer?.id:'';close();actions.tag?.(b.dataset.tag,labels[b.dataset.tag]||b.dataset.tag,wallet,user,b.closest('#ccHealth')?{de:state.healthFrom,ate:state.healthTo}:{});}
         });
         document.addEventListener('toggle',e=>{if(e.target.id==='ccInactiveWallets')state.inactiveOpen=e.target.open;},true);
-        document.addEventListener('input',e=>{if(e.target.id==='ccSearch'){state.search=e.target.value;state.hubPage=1;state.inactivePage=1;const cursor=e.target.selectionStart;renderHub();$('ccSearch').focus();$('ccSearch').setSelectionRange(cursor,cursor);}if(e.target.id==='ccContactSearch'){clearTimeout(contactTimer);contactTimer=setTimeout(()=>contacts(1),250);}});
+        document.addEventListener('input',e=>{if(e.target.id==='ccSearch'){state.search=e.target.value;state.hubPage=1;state.inactivePage=1;const cursor=e.target.selectionStart;renderHub();$('ccSearch').focus();$('ccSearch').setSelectionRange(cursor,cursor);}if(e.target.id==='ccContactSearch'){clearTimeout(contactTimer);state.serial++;contactTimer=setTimeout(()=>contacts(1),250);}});
         document.addEventListener('change',async e=>{if(e.target.id==='ccWalletFilter'){state.filter=e.target.value;state.hubPage=1;renderHub();}if(e.target.id==='ccHealthPeriod'){
                 if(!e.target.value){await filterHealth('');render();}
                 else{document.querySelector('.cc-health-dates').hidden=false;$('ccHealthFrom').disabled=false;$('ccHealthTo').disabled=false;$('ccHealthFrom').focus();}

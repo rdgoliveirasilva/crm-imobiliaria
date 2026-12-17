@@ -4741,6 +4741,7 @@ statsListaAtual = {};
     window.AdminCommand?.connect({
         editar: abrirEditarCorretor,
         lista: lista => abrirModalLista(lista.lista_id || lista.id, { ...lista, id: lista.lista_id || lista.id }),
+        equipe: lista => { listaSelecionadaAtual = { ...lista, id: lista.lista_id || lista.id }; return abrirGerenciarCorretores(); },
         tag: (chave, label, carteira = '', corretor = '', periodo = {}) => {
             $('filtroCarteiraDonut').value = carteira;
             $('filtroCorretorDonut').value = corretor;
