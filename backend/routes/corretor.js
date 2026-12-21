@@ -864,4 +864,3 @@ router.get('/agendamentos', async (req, res) => {
 });
 
 module.exports = router;
-
