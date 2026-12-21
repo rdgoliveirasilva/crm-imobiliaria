@@ -10,6 +10,7 @@ const { carregarEvolucao } = require('../services/corretorGraficos');
 const router = express.Router();
 
 router.use(autenticar, apenasCorretor);
+router.use('/extensao', require('./resultados-extensao'));
 router.post('/eventos-contato', async (req, res) => {
     try { await require('../services/contatoMetrics').registrarEvento(pool, req.usuario.id, req.body); res.json({ ok: true }); }
     catch (error) { res.status(error.status || 500).json({ erro: error.status ? error.message : 'Não foi possível registrar o evento.' }); }
@@ -863,3 +864,4 @@ router.get('/agendamentos', async (req, res) => {
 });
 
 module.exports = router;
+
